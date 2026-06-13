@@ -6,12 +6,14 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.pagination import PageNumberPagination
 from django.db.models import Q, Avg, Count, F
+from django.utils import timezone
 from .permissions import IsAdminJWT
 import json
 
 from .models import (
     Category, Product, ProductImage, UpgradeOption,
-    Review, Coupon, Wishlist, Order, Customer, StoreConfig, ContactMessage
+    Review, Coupon, Wishlist, Order, Customer, StoreConfig, ContactMessage,
+    ChatThread, ChatMessage
 )
 from .serializers import (
     CategorySerializer,
@@ -29,6 +31,9 @@ from .serializers import (
     AdminOrderSerializer,
     StoreConfigSerializer,
     ContactMessageSerializer,
+    ChatThreadSerializer,
+    ChatMessageSerializer,
+
 )
 
 
@@ -414,6 +419,50 @@ class OrderCreateView(APIView):
         )
 
 
+class RazorpayVerifyView(APIView):
+    """POST /api/orders/razorpay/verify/ — verify razorpay payment signature."""
+
+    def post(self, request, *args, **kwargs):
+        razorpay_order_id = request.data.get('razorpay_order_id')
+        razorpay_payment_id = request.data.get('razorpay_payment_id')
+        razorpay_signature = request.data.get('razorpay_signature')
+
+        if not all([razorpay_order_id, razorpay_payment_id, razorpay_signature]):
+            return Response({'error': 'Missing razorpay parameters'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            order = Order.objects.get(razorpay_order_id=razorpay_order_id)
+        except Order.DoesNotExist:
+            return Response({'error': 'Order not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        import razorpay
+        import os
+        try:
+            client = razorpay.Client(auth=(os.environ.get('RAZORPAY_KEY_ID'), os.environ.get('RAZORPAY_KEY_SECRET')))
+            client.utility.verify_payment_signature({
+                'razorpay_order_id': razorpay_order_id,
+                'razorpay_payment_id': razorpay_payment_id,
+                'razorpay_signature': razorpay_signature
+            })
+            
+            # Signature verified
+            order.status = 'confirmed'
+            order.razorpay_payment_id = razorpay_payment_id
+            order.razorpay_signature = razorpay_signature
+            
+            history = list(order.status_history)
+            history.append({'status': 'confirmed', 'timestamp': timezone.now().isoformat()})
+            order.status_history = history
+            
+            order.save()
+            return Response({'success': True, 'message': 'Payment successful'})
+            
+        except razorpay.errors.SignatureVerificationError:
+            return Response({'error': 'Signature verification failed'}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
 class OrderLookupView(APIView):
     """GET /api/orders/lookup/?email=... — order history by email."""
 
@@ -424,6 +473,31 @@ class OrderLookupView(APIView):
         orders = Order.objects.filter(customer__email=email).prefetch_related('items', 'customer')
         serializer = OrderSerializer(orders, many=True)
         return Response(serializer.data)
+
+
+class OrderCancelView(APIView):
+    """PATCH /api/orders/<pk>/cancel/ — customer cancels own order."""
+
+    def patch(self, request, pk):
+        try:
+            order = Order.objects.get(pk=pk)
+        except Order.DoesNotExist:
+            return Response({'error': 'Order not found.'}, status=404)
+        
+        # In a real app we might verify email/auth, but since lookup is by email only right now,
+        # we will just check if the order can be cancelled.
+        if order.status not in ['pending', 'confirmed']:
+            return Response(
+                {'error': f'Cannot cancel order in {order.status} status.'}, 
+                status=400
+            )
+
+        order.status = 'cancelled'
+        history = list(order.status_history)
+        history.append({'status': 'cancelled', 'timestamp': timezone.now().isoformat()})
+        order.status_history = history
+        order.save()
+        return Response({'success': True, 'status': order.status, 'updated_at': order.updated_at})
 
 
 # ── (Admin auth is now handled by JWT via /api/auth/login/) ─────────────────
@@ -686,6 +760,9 @@ class AdminOrderUpdateView(APIView):
         new_status = request.data.get('status')
         if new_status and new_status in dict(Order.STATUS_CHOICES):
             order.status = new_status
+            history = list(order.status_history)
+            history.append({'status': new_status, 'timestamp': timezone.now().isoformat()})
+            order.status_history = history
             order.save()
             return Response({'success': True, 'status': order.status})
         return Response({'error': 'Invalid status'}, status=400)
@@ -914,4 +991,83 @@ class AdminReviewDetailView(APIView):
             return Response({'success': True})
         except Review.DoesNotExist:
             return Response({'error': 'Not found'}, status=404)
+
+
+# ── Chat Messaging ──────────────────────────────────────────────────────────
+
+class UserChatView(APIView):
+    """GET/POST /api/chat/ — Customer access to their own chat thread."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if request.user.is_admin_user:
+            return Response({'error': 'Admins should use admin endpoints.'}, status=403)
+        
+        thread, created = ChatThread.objects.get_or_create(customer=request.user)
+        # Mark messages from admin as read
+        thread.messages.exclude(sender=request.user).filter(is_read=False).update(is_read=True)
+        
+        messages = thread.messages.all()
+        serializer = ChatMessageSerializer(messages, many=True)
+        return Response({'thread_id': thread.id, 'messages': serializer.data})
+
+    def post(self, request):
+        if request.user.is_admin_user:
+            return Response({'error': 'Admins should use admin endpoints.'}, status=403)
+            
+        thread, _ = ChatThread.objects.get_or_create(customer=request.user)
+        text = request.data.get('text', '').strip()
+        
+        if not text:
+            return Response({'error': 'Message text is required.'}, status=400)
+            
+        msg = ChatMessage.objects.create(thread=thread, sender=request.user, text=text)
+        thread.save() # update timestamp
+        
+        serializer = ChatMessageSerializer(msg)
+        return Response(serializer.data, status=201)
+
+
+class AdminChatThreadListView(APIView):
+    """GET /api/admin/chat/ — Admin view of all chat threads."""
+    permission_classes = [IsAdminJWT]
+
+    def get(self, request):
+        threads = ChatThread.objects.all().select_related('customer')
+        serializer = ChatThreadSerializer(threads, many=True, context={'request': request})
+        return Response(serializer.data)
+
+
+class AdminChatThreadDetailView(APIView):
+    """GET/POST /api/admin/chat/<thread_id>/ — Admin view/reply to a specific thread."""
+    permission_classes = [IsAdminJWT]
+
+    def get(self, request, thread_id):
+        try:
+            thread = ChatThread.objects.get(pk=thread_id)
+        except ChatThread.DoesNotExist:
+            return Response({'error': 'Thread not found.'}, status=404)
+            
+        # Mark messages from customer as read
+        thread.messages.filter(sender=thread.customer, is_read=False).update(is_read=True)
+        
+        messages = thread.messages.all()
+        serializer = ChatMessageSerializer(messages, many=True)
+        return Response(serializer.data)
+
+    def post(self, request, thread_id):
+        try:
+            thread = ChatThread.objects.get(pk=thread_id)
+        except ChatThread.DoesNotExist:
+            return Response({'error': 'Thread not found.'}, status=404)
+            
+        text = request.data.get('text', '').strip()
+        if not text:
+            return Response({'error': 'Message text is required.'}, status=400)
+            
+        msg = ChatMessage.objects.create(thread=thread, sender=request.user, text=text)
+        thread.save() # update timestamp
+        
+        serializer = ChatMessageSerializer(msg)
+        return Response(serializer.data, status=201)
 

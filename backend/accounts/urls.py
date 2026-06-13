@@ -4,11 +4,14 @@ from .views import (
     LoginView, RegisterView, LogoutView, MeView,
     ChangePasswordView, AddressListView, AddressDetailView,
     AdminUserListView, AdminUserDetailView,
+    GoogleLoginView, FacebookLoginView
 )
 
 urlpatterns = [
     # Auth
     path('login/', LoginView.as_view(), name='auth-login'),
+    path('google/', GoogleLoginView.as_view(), name='auth-google'),
+    path('facebook/', FacebookLoginView.as_view(), name='auth-facebook'),
     path('register/', RegisterView.as_view(), name='auth-register'),
     path('logout/', LogoutView.as_view(), name='auth-logout'),
     path('token/refresh/', TokenRefreshView.as_view(), name='token-refresh'),

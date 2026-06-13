@@ -3,7 +3,8 @@ from django.utils import timezone
 from django.db import models
 from .models import (
     Category, Product, ProductImage, UpgradeOption, Review,
-    Coupon, Wishlist, Customer, Order, OrderItem, StoreConfig, ContactMessage
+    Coupon, Wishlist, Customer, Order, OrderItem, StoreConfig, ContactMessage,
+    ChatThread, ChatMessage
 )
 
 
@@ -205,7 +206,7 @@ class OrderCreateSerializer(serializers.Serializer):
 
     # Payment
     payment_method = serializers.ChoiceField(
-        choices=['cod', 'upi', 'card'], default='cod'
+        choices=['cod', 'upi', 'card', 'razorpay'], default='cod'
     )
 
     # Coupon
@@ -311,7 +312,10 @@ class OrderCreateSerializer(serializers.Serializer):
         gst_amount = round(taxable * 18 / 100, 2)
 
         # Shipping
-        shipping = 0 if subtotal >= 50000 else 999
+        config = StoreConfig.objects.first()
+        shipping_fee = config.shipping_fee if config else 999
+        threshold = config.free_shipping_threshold if config else 50000
+        shipping = 0 if subtotal >= threshold else shipping_fee
 
         total = taxable + gst_amount + shipping
 
@@ -325,7 +329,25 @@ class OrderCreateSerializer(serializers.Serializer):
             coupon_code=coupon_code,
             total_amount=total,
             notes=notes,
+            status_history=[{'status': 'pending', 'timestamp': timezone.now().isoformat()}]
         )
+
+        import razorpay
+        import os
+        if payment_method == 'razorpay':
+            try:
+                client = razorpay.Client(auth=(os.environ.get('RAZORPAY_KEY_ID'), os.environ.get('RAZORPAY_KEY_SECRET')))
+                razorpay_order = client.order.create(dict(
+                    amount=int(total * 100),
+                    currency='INR',
+                    receipt=order.order_number,
+                    payment_capture=1
+                ))
+                order.razorpay_order_id = razorpay_order['id']
+                order.save()
+            except Exception as e:
+                print('Razorpay Error:', e)
+
         for oi in order_items:
             oi.order = order
         OrderItem.objects.bulk_create(order_items)
@@ -341,13 +363,17 @@ class OrderCreateSerializer(serializers.Serializer):
 
 class OrderItemSerializer(serializers.ModelSerializer):
     subtotal = serializers.SerializerMethodField()
+    product_slug = serializers.SerializerMethodField()
 
     class Meta:
         model = OrderItem
-        fields = ['id', 'product_name', 'quantity', 'price_at_purchase', 'upgrades', 'subtotal']
+        fields = ['id', 'product_name', 'product_slug', 'quantity', 'price_at_purchase', 'upgrades', 'subtotal']
 
     def get_subtotal(self, obj):
         return str(obj.get_subtotal())
+
+    def get_product_slug(self, obj):
+        return obj.product.slug if obj.product else None
 
 
 class OrderSerializer(serializers.ModelSerializer):
@@ -359,7 +385,8 @@ class OrderSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'order_number', 'customer', 'status', 'payment_method',
             'subtotal', 'gst_amount', 'shipping_amount', 'discount_amount',
-            'coupon_code', 'total_amount', 'notes', 'items', 'created_at',
+            'coupon_code', 'total_amount', 'notes', 'items', 'created_at', 'updated_at', 'status_history',
+            'razorpay_order_id'
         ]
 
 
@@ -399,7 +426,7 @@ class AdminOrderSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'order_number', 'customer', 'status', 'payment_method',
             'subtotal', 'gst_amount', 'shipping_amount', 'discount_amount',
-            'coupon_code', 'total_amount', 'items', 'items_count', 'created_at',
+            'coupon_code', 'total_amount', 'items', 'items_count', 'created_at', 'updated_at', 'status_history'
         ]
 
     def get_items_count(self, obj):
@@ -423,7 +450,11 @@ class StoreConfigSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = StoreConfig
-        fields = ['name', 'logo', 'logo_upload', 'address', 'phone', 'email']
+        fields = [
+            'name', 'logo', 'logo_upload', 'address', 'phone', 'email', 
+            'facebook', 'twitter', 'instagram', 'linkedin',
+            'shipping_fee', 'free_shipping_threshold'
+        ]
         
     def get_logo(self, obj):
         request = self.context.get('request')
@@ -445,3 +476,41 @@ class ContactMessageSerializer(serializers.ModelSerializer):
         model = ContactMessage
         fields = ['id', 'name', 'email', 'subject', 'message', 'is_read', 'created_at']
         read_only_fields = ['id', 'created_at']
+
+
+class ChatMessageSerializer(serializers.ModelSerializer):
+    sender_name = serializers.CharField(source='sender.username', read_only=True)
+    is_admin = serializers.BooleanField(source='sender.is_admin_user', read_only=True)
+
+    class Meta:
+        model = ChatMessage
+        fields = ['id', 'thread', 'sender', 'sender_name', 'is_admin', 'text', 'is_read', 'created_at']
+        read_only_fields = ['id', 'sender', 'thread', 'is_read', 'created_at']
+
+
+class ChatThreadSerializer(serializers.ModelSerializer):
+    customer_name = serializers.CharField(source='customer.username', read_only=True)
+    customer_email = serializers.EmailField(source='customer.email', read_only=True)
+    last_message = serializers.SerializerMethodField()
+    unread_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ChatThread
+        fields = ['id', 'customer', 'customer_name', 'customer_email', 'updated_at', 'last_message', 'unread_count']
+        read_only_fields = ['id', 'customer', 'updated_at']
+
+    def get_last_message(self, obj):
+        msg = obj.messages.order_by('-created_at').first()
+        if msg:
+            return ChatMessageSerializer(msg).data
+        return None
+
+    def get_unread_count(self, obj):
+        # Admin unread count (messages sent by customer that are unread)
+        request = self.context.get('request')
+        if request and request.user.is_authenticated and request.user.is_admin_user:
+            return obj.messages.filter(sender=obj.customer, is_read=False).count()
+        # Customer unread count (messages sent by admin that are unread)
+        if request and request.user.is_authenticated:
+            return obj.messages.exclude(sender=obj.customer).filter(is_read=False).count()
+        return 0

@@ -13,8 +13,10 @@ from .views import (
     CouponApplyView,
     AuthWishlistView,
     OrderCreateView,
+    RazorpayVerifyView,
     OrderLookupView,
     MyOrdersView,
+    OrderCancelView,
     AdminDashboardView,
     AdminProductListView,
     AdminProductCreateView,
@@ -28,6 +30,9 @@ from .views import (
     StoreConfigView,
     ContactMessageView,
     AdminContactMessageListView,
+    UserChatView,
+    AdminChatThreadListView,
+    AdminChatThreadDetailView,
 )
 
 urlpatterns = [
@@ -55,8 +60,10 @@ urlpatterns = [
 
     # ── Auth — Orders ────────────────────────────────────────────────────
     path('orders/', OrderCreateView.as_view(), name='order-create'),
+    path('orders/razorpay/verify/', RazorpayVerifyView.as_view(), name='order-razorpay-verify'),
     path('orders/my/', MyOrdersView.as_view(), name='my-orders'),
     path('orders/lookup/', OrderLookupView.as_view(), name='order-lookup'),
+    path('orders/<int:pk>/cancel/', OrderCancelView.as_view(), name='order-cancel'),
 
     # ── Public — Contact ─────────────────────────────────────────────────
     path('contact/', ContactMessageView.as_view(), name='contact-submit'),
@@ -84,4 +91,9 @@ urlpatterns = [
     # ── Admin — Contact Messages ─────────────────────────────────────────
     path('admin/contact-messages/', AdminContactMessageListView.as_view(), name='admin-contact-list'),
     path('admin/contact-messages/<int:pk>/', AdminContactMessageListView.as_view(), name='admin-contact-detail'),
+
+    # ── Chat ─────────────────────────────────────────────────────────────
+    path('chat/', UserChatView.as_view(), name='user-chat'),
+    path('admin/chat/', AdminChatThreadListView.as_view(), name='admin-chat-list'),
+    path('admin/chat/<int:thread_id>/', AdminChatThreadDetailView.as_view(), name='admin-chat-detail'),
 ]

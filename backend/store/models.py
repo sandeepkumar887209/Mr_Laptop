@@ -2,6 +2,7 @@ from django.db import models
 from django.utils.text import slugify
 from django.core.validators import MinValueValidator, MaxValueValidator
 import uuid
+from django.conf import settings
 
 
 class Category(models.Model):
@@ -242,6 +243,7 @@ class Order(models.Model):
         ('cod', 'Cash on Delivery'),
         ('upi', 'UPI'),
         ('card', 'Credit/Debit Card'),
+        ('razorpay', 'Pay Online (Razorpay)'),
     ]
 
     customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name='orders')
@@ -255,6 +257,10 @@ class Order(models.Model):
     total_amount = models.DecimalField(max_digits=12, decimal_places=2)
     notes = models.TextField(blank=True)
     order_number = models.CharField(max_length=20, unique=True, blank=True)
+    status_history = models.JSONField(default=list, blank=True)
+    razorpay_order_id = models.CharField(max_length=100, blank=True, null=True)
+    razorpay_payment_id = models.CharField(max_length=100, blank=True, null=True)
+    razorpay_signature = models.CharField(max_length=200, blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -291,6 +297,12 @@ class StoreConfig(models.Model):
     address = models.TextField(blank=True, default='123 Main St, Tech City')
     phone = models.CharField(max_length=20, blank=True, default='+1 (555) 000-0000')
     email = models.EmailField(blank=True, default='contact@mrlaptop.com')
+    facebook = models.URLField(blank=True, default='')
+    twitter = models.URLField(blank=True, default='')
+    instagram = models.URLField(blank=True, default='')
+    linkedin = models.URLField(blank=True, default='')
+    shipping_fee = models.DecimalField(max_digits=10, decimal_places=2, default=999, help_text="Default shipping fee")
+    free_shipping_threshold = models.DecimalField(max_digits=10, decimal_places=2, default=50000, help_text="Amount above which shipping is free")
     
     class Meta:
         verbose_name = 'Store Configuration'
@@ -319,3 +331,31 @@ class ContactMessage(models.Model):
 
     def __str__(self):
         return f"{self.subject} - {self.name}"
+
+
+class ChatThread(models.Model):
+    """A chat thread between a customer and the admin."""
+    customer = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='chat_thread')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+
+    def __str__(self):
+        return f"Chat with {self.customer.username}"
+
+
+class ChatMessage(models.Model):
+    """A message in a chat thread."""
+    thread = models.ForeignKey(ChatThread, on_delete=models.CASCADE, related_name='messages')
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='sent_messages')
+    text = models.TextField()
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+
+    def __str__(self):
+        return f"Msg from {self.sender.username} at {self.created_at.strftime('%Y-%m-%d %H:%M')}"
