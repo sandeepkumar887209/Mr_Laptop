@@ -34,7 +34,7 @@ export default function ProductDetailPage() {
   const { slug } = useParams()
   const navigate = useNavigate()
   const { addToCart, isInCart } = useCart()
-  const { isAuthenticated, user } = useAuth()
+  const { isAuthenticated, isAdmin, user } = useAuth()
   const [product, setProduct] = useState(null)
   const [similar, setSimilar] = useState([])
   const [reviews, setReviews] = useState([])
@@ -321,27 +321,33 @@ export default function ProductDetailPage() {
 
           {/* Quantity + Actions */}
           {product.stock > 0 && (
-            <div className="space-y-3">
-              <div className="flex items-center gap-3">
-                <label className="text-sm font-medium text-slate-700">Qty:</label>
-                <div className="flex items-center bg-slate-100 rounded-xl p-1">
-                  <button onClick={() => setQty(q => Math.max(1, q - 1))} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white font-bold text-slate-700 transition-colors">−</button>
-                  <span className="w-10 text-center text-sm font-bold">{qty}</span>
-                  <button onClick={() => setQty(q => Math.min(10, q + 1))} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white font-bold text-slate-700 transition-colors">+</button>
+            isAdmin ? (
+              <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-4 text-xs font-semibold">
+                You are logged in as Administrator. Shopping cart and checkout operations are disabled for admin accounts.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <label className="text-sm font-medium text-slate-700">Qty:</label>
+                  <div className="flex items-center bg-slate-100 rounded-xl p-1">
+                    <button onClick={() => setQty(q => Math.max(1, q - 1))} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white font-bold text-slate-700 transition-colors">−</button>
+                    <span className="w-10 text-center text-sm font-bold">{qty}</span>
+                    <button onClick={() => setQty(q => Math.min(10, q + 1))} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white font-bold text-slate-700 transition-colors">+</button>
+                  </div>
+                </div>
+                <div className="flex gap-3">
+                  <button onClick={handleAddToCart} className={`flex-[2] flex items-center justify-center gap-2 py-3.5 rounded-xl font-semibold text-sm transition-all duration-200 ${inCart ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'btn-secondary'}`}>
+                    {inCart ? <><FiCheck /> Added to Cart</> : <><FiShoppingCart /> Add to Cart</>}
+                  </button>
+                  <button onClick={handleBuyNow} className="flex-[2] btn-primary py-3.5">
+                    Buy Now
+                  </button>
+                  <button onClick={handleToggleWishlist} className={`flex-[1] flex items-center justify-center rounded-xl border-2 transition-colors ${inWishlist ? 'border-red-100 bg-red-50 text-red-500' : 'border-slate-200 hover:border-red-200 hover:bg-red-50 hover:text-red-500 text-slate-400'}`}>
+                    <FiHeart size={20} className={inWishlist ? 'fill-current' : ''} />
+                  </button>
                 </div>
               </div>
-              <div className="flex gap-3">
-                <button onClick={handleAddToCart} className={`flex-[2] flex items-center justify-center gap-2 py-3.5 rounded-xl font-semibold text-sm transition-all duration-200 ${inCart ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'btn-secondary'}`}>
-                  {inCart ? <><FiCheck /> Added to Cart</> : <><FiShoppingCart /> Add to Cart</>}
-                </button>
-                <button onClick={handleBuyNow} className="flex-[2] btn-primary py-3.5">
-                  Buy Now
-                </button>
-                <button onClick={handleToggleWishlist} className={`flex-[1] flex items-center justify-center rounded-xl border-2 transition-colors ${inWishlist ? 'border-red-100 bg-red-50 text-red-500' : 'border-slate-200 hover:border-red-200 hover:bg-red-50 hover:text-red-500 text-slate-400'}`}>
-                  <FiHeart size={20} className={inWishlist ? 'fill-current' : ''} />
-                </button>
-              </div>
-            </div>
+            )
           )}
 
           {/* Warranty Details */}
@@ -425,12 +431,14 @@ export default function ProductDetailPage() {
               </div>
 
               {/* Write Review Button */}
-              <button onClick={() => setShowReviewForm(!showReviewForm)} className="btn-secondary text-sm mb-6">
-                <FiStar size={16} /> Write a Review
-              </button>
+              {!isAdmin && (
+                <button onClick={() => setShowReviewForm(!showReviewForm)} className="btn-secondary text-sm mb-6">
+                  <FiStar size={16} /> Write a Review
+                </button>
+              )}
 
               {/* Review Form */}
-              {showReviewForm && (
+              {!isAdmin && showReviewForm && (
                 <form onSubmit={handleReviewSubmit} className="bg-slate-50 rounded-2xl p-6 mb-8 space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <input placeholder="Your Name *" required value={reviewForm.customer_name} onChange={e => setReviewForm(f => ({ ...f, customer_name: e.target.value }))} className="input-field" disabled={isAuthenticated} />
@@ -478,7 +486,12 @@ export default function ProductDetailPage() {
                             </div>
                           </div>
                         </div>
-                        <span className="text-xs text-slate-400">{new Date(r.created_at).toLocaleDateString('en-IN')}</span>
+                        <span className="text-xs text-slate-400">
+                          {new Date(r.created_at).toLocaleString('en-IN', {
+                            day: 'numeric', month: 'short', year: 'numeric',
+                            hour: '2-digit', minute: '2-digit'
+                          })}
+                        </span>
                       </div>
                       {r.title && <p className="font-semibold text-slate-800 text-sm mb-1">{r.title}</p>}
                       <p className="text-sm text-slate-600 leading-relaxed">{r.comment}</p>

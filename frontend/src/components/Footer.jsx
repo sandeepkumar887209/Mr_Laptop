@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import {
   FiMonitor, FiPhone, FiMail, FiMapPin,
-  FiFacebook, FiInstagram, FiTwitter, FiYoutube
+  FiFacebook, FiInstagram, FiTwitter, FiYoutube, FiLinkedin
 } from 'react-icons/fi'
 import { useStoreConfig } from '../context/StoreConfigContext'
 
@@ -39,15 +39,26 @@ export default function Footer() {
               Your trusted destination for premium laptops. Best deals, genuine products, and expert support.
             </p>
             <div className="flex gap-3">
-              {[FiFacebook, FiInstagram, FiTwitter, FiYoutube].map((Icon, i) => (
-                <a
-                  key={i}
-                  href="#"
-                  className="w-9 h-9 rounded-xl bg-slate-800 hover:bg-primary-700 flex items-center justify-center transition-colors duration-200"
-                >
-                  <Icon size={16} />
+              {config?.facebook && (
+                <a href={config.facebook} target="_blank" rel="noreferrer" className="w-9 h-9 rounded-xl bg-slate-800 hover:bg-primary-700 flex items-center justify-center transition-colors duration-200">
+                  <FiFacebook size={16} />
                 </a>
-              ))}
+              )}
+              {config?.instagram && (
+                <a href={config.instagram} target="_blank" rel="noreferrer" className="w-9 h-9 rounded-xl bg-slate-800 hover:bg-primary-700 flex items-center justify-center transition-colors duration-200">
+                  <FiInstagram size={16} />
+                </a>
+              )}
+              {config?.twitter && (
+                <a href={config.twitter} target="_blank" rel="noreferrer" className="w-9 h-9 rounded-xl bg-slate-800 hover:bg-primary-700 flex items-center justify-center transition-colors duration-200">
+                  <FiTwitter size={16} />
+                </a>
+              )}
+              {config?.linkedin && (
+                <a href={config.linkedin} target="_blank" rel="noreferrer" className="w-9 h-9 rounded-xl bg-slate-800 hover:bg-primary-700 flex items-center justify-center transition-colors duration-200">
+                  <FiLinkedin size={16} />
+                </a>
+              )}
             </div>
           </div>
 

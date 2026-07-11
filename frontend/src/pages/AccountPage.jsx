@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { getMe, updateProfile, changePassword, getAddresses, createAddress, deleteAddress, getMyOrders, getWishlist, toggleWishlist } from '../services/api'
+import { getMe, updateProfile, changePassword, getAddresses, createAddress, deleteAddress, getMyOrders, getWishlist, toggleWishlist, cancelOrder } from '../services/api'
 import { useCart } from '../context/CartContext'
 import Spinner from '../components/Spinner'
 import toast from 'react-hot-toast'
@@ -14,6 +14,14 @@ import {
 
 function formatPrice(p) {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(p)
+}
+
+function formatDateTime(dStr) {
+  if (!dStr) return '';
+  return new Date(dStr).toLocaleString('en-IN', {
+    day: 'numeric', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit'
+  });
 }
 
 const STATUS_COLORS = {
@@ -45,6 +53,7 @@ export default function AccountPage() {
   const [passForm, setPassForm] = useState({ old_password: '', new_password: '', confirm: '' })
   const [showAddressForm, setShowAddressForm] = useState(false)
   const [addrForm, setAddrForm] = useState({ label:'Home', name:'', phone:'', address:'', city:'', state:'', pincode:'', is_default:false })
+  const [cancelling, setCancelling] = useState(null)
 
   useEffect(() => {
     setLoading(true)
@@ -113,6 +122,21 @@ export default function AccountPage() {
       setWishlist(prev=>prev.filter(i=>i.product.id!==productId))
       toast.success('Removed from wishlist')
     } catch { toast.error('Failed') }
+  }
+
+  const handleCancelOrder = async (orderId) => {
+    if (!window.confirm("Are you sure you want to cancel this order?")) return;
+    setCancelling(orderId);
+    try {
+      await cancelOrder(orderId);
+      toast.success('Order cancelled successfully.');
+      // Refresh orders
+      getMyOrders().then(r=>setOrders(r.data||[]));
+    } catch (e) {
+      toast.error(e.response?.data?.error || 'Failed to cancel order.');
+    } finally {
+      setCancelling(null);
+    }
   }
 
   return (
@@ -187,20 +211,78 @@ export default function AccountPage() {
                           <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
                             <div>
                               <p className="font-bold text-primary-800">{o.order_number}</p>
-                              <p className="text-xs text-slate-400">{new Date(o.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</p>
+                              <p className="text-xs text-slate-400">Placed: {formatDateTime(o.created_at)}</p>
+                              {o.status_history && o.status_history.length > 0 ? (
+                                <div className="mt-2 text-xs text-slate-500">
+                                  <p className="font-semibold text-slate-600 mb-0.5">Status History:</p>
+                                  {o.status_history.map((h, i) => (
+                                    <p key={i}>
+                                      <span className="capitalize">{h.status}</span> at {formatDateTime(h.timestamp)}
+                                    </p>
+                                  ))}
+                                </div>
+                              ) : (
+                                o.updated_at && o.updated_at !== o.created_at && (
+                                  <p className="text-xs text-slate-400 mt-0.5">
+                                    Last Updated: {formatDateTime(o.updated_at)}
+                                  </p>
+                                )
+                              )}
                             </div>
-                            <div className="flex items-center gap-3">
-                              <span className="font-extrabold text-lg text-slate-900">{formatPrice(o.total_amount)}</span>
-                              <span className={`badge capitalize ${STATUS_COLORS[o.status]}`}>{o.status}</span>
+                            <div className="flex flex-col items-end gap-2">
+                              <div className="flex items-center gap-3">
+                                <span className="font-extrabold text-lg text-slate-900">{formatPrice(o.total_amount)}</span>
+                                <span className={`badge capitalize ${STATUS_COLORS[o.status]}`}>{o.status}</span>
+                              </div>
+                              {(o.status === 'pending' || o.status === 'confirmed') && (
+                                <button 
+                                  onClick={() => handleCancelOrder(o.id)}
+                                  disabled={cancelling === o.id}
+                                  className="px-3 py-1.5 text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"
+                                >
+                                  {cancelling === o.id ? 'Cancelling...' : 'Cancel Order'}
+                                </button>
+                              )}
                             </div>
                           </div>
-                          <div className="border-t border-slate-50 pt-3 space-y-1">
+                          <div className="border-t border-slate-50 pt-3 mt-3">
+                            <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Items</h4>
                             {o.items?.map((it,i)=>(
-                              <div key={i} className="flex justify-between text-sm">
-                                <span className="text-slate-600">{it.product_name} ×{it.quantity}</span>
+                              <div key={i} className="flex justify-between text-sm py-1 border-b border-slate-50 last:border-0">
+                                <span className="text-slate-600">
+                                  {it.product_slug ? (
+                                    <Link to={`/laptops/${it.product_slug}`} className="hover:text-primary-600 underline decoration-slate-300 underline-offset-2">
+                                      {it.product_name}
+                                    </Link>
+                                  ) : (
+                                    it.product_name
+                                  )}
+                                  <span className="text-slate-400"> ×{it.quantity}</span>
+                                </span>
                                 <span className="font-semibold">{formatPrice(it.price_at_purchase*it.quantity)}</span>
                               </div>
                             ))}
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
+                              <div className="bg-slate-50 rounded-xl p-3">
+                                <p className="text-xs text-slate-400">Subtotal</p>
+                                <p className="font-semibold text-sm">{formatPrice(o.subtotal)}</p>
+                              </div>
+                              <div className="bg-slate-50 rounded-xl p-3">
+                                <p className="text-xs text-slate-400">GST</p>
+                                <p className="font-semibold text-sm">{formatPrice(o.gst_amount)}</p>
+                              </div>
+                              <div className="bg-slate-50 rounded-xl p-3">
+                                <p className="text-xs text-slate-400">Shipping</p>
+                                <p className="font-semibold text-sm">{parseFloat(o.shipping_amount) === 0 ? 'FREE' : formatPrice(o.shipping_amount)}</p>
+                              </div>
+                              <div className="bg-slate-50 rounded-xl p-3">
+                                <p className="text-xs text-slate-400">Payment</p>
+                                <p className="font-semibold text-sm uppercase">{o.payment_method}</p>
+                              </div>
+                            </div>
+                            {o.coupon_code && (
+                              <p className="text-xs text-emerald-600 mt-3">Coupon applied: <strong>{o.coupon_code}</strong> (-{formatPrice(o.discount_amount)})</p>
+                            )}
                           </div>
                         </div>
                       ))}

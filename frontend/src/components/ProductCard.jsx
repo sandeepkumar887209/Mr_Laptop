@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
+import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 import { FiShoppingCart, FiEye, FiZap } from 'react-icons/fi'
 import { FaStar } from 'react-icons/fa'
@@ -17,6 +18,7 @@ function getDiscount(price, discountPrice) {
 
 export default function ProductCard({ product }) {
   const { addToCart, isInCart } = useCart()
+  const { isAdmin } = useAuth()
 
   const inCart = isInCart(product.id)
   const discount = getDiscount(product.price, product.discount_price)
@@ -118,20 +120,29 @@ export default function ProductCard({ product }) {
             </div>
 
             {/* Add to Cart */}
-            <button
-              onClick={handleAddToCart}
-              disabled={product.stock === 0}
-              className={`w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all duration-200 ${
-                product.stock === 0
-                  ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                  : inCart
-                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                  : 'bg-primary-800 hover:bg-primary-700 text-white hover:-translate-y-0.5 active:translate-y-0'
-              }`}
-            >
-              <FiShoppingCart size={16} />
-              {product.stock === 0 ? 'Out of Stock' : inCart ? 'Added to Cart ✓' : 'Add to Cart'}
-            </button>
+            {isAdmin ? (
+              <button
+                disabled
+                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold bg-slate-100 text-slate-500 cursor-default"
+              >
+                Admin Mode
+              </button>
+            ) : (
+              <button
+                onClick={handleAddToCart}
+                disabled={product.stock === 0}
+                className={`w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all duration-200 ${
+                  product.stock === 0
+                    ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                    : inCart
+                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                    : 'bg-primary-800 hover:bg-primary-700 text-white hover:-translate-y-0.5 active:translate-y-0'
+                }`}
+              >
+                <FiShoppingCart size={16} />
+                {product.stock === 0 ? 'Out of Stock' : inCart ? 'Added to Cart ✓' : 'Add to Cart'}
+              </button>
+            )}
           </div>
         </div>
       </div>

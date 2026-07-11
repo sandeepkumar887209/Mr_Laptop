@@ -2,9 +2,13 @@ import { useState } from 'react'
 import { Link, useNavigate, useLocation, Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
+import { GoogleLogin } from '@react-oauth/google'
+import FacebookLoginModule from 'react-facebook-login/dist/facebook-login-render-props'
+const FacebookLogin = FacebookLoginModule.default || FacebookLoginModule
 import { FiUser, FiLock, FiMail, FiPhone, FiShield, FiEye, FiEyeOff, FiArrowRight } from 'react-icons/fi'
+import { FaFacebook } from 'react-icons/fa'
 import api from '../services/api'
-import { setTokens } from '../services/api'
+import { setTokens, googleLogin, facebookLogin } from '../services/api'
 
 export default function LoginPage() {
   const [tab, setTab] = useState('login')
@@ -76,7 +80,47 @@ export default function LoginPage() {
       setLoading(false)
     }
   }
+  const handleSocialSuccess = async (resData, provider) => {
+    setLoading(true)
+    try {
+      const { access, refresh, user } = resData
+      const role = resData.role || user?.role
+      setTokens(access, refresh)
+      loginUser(access, refresh, user)
+      toast.success(`Welcome to Mr. Laptop, ${user.first_name || user.username}! 🎉`)
+      if (role === 'admin') {
+        navigate('/admin/dashboard', { replace: true })
+      } else {
+        navigate(from === '/login' ? '/' : from, { replace: true })
+      }
+    } catch (err) {
+      toast.error(`${provider} login failed.`)
+    } finally {
+      setLoading(false)
+    }
+  }
 
+  const handleGoogleSuccess = async (credentialResponse) => {
+    try {
+      const res = await googleLogin(credentialResponse.credential)
+      await handleSocialSuccess(res.data, 'Google')
+    } catch (err) {
+      toast.error('Google login failed.')
+    }
+  }
+
+  const handleFacebookResponse = async (response) => {
+    if (response.accessToken) {
+      try {
+        const res = await facebookLogin(response.accessToken)
+        await handleSocialSuccess(res.data, 'Facebook')
+      } catch (err) {
+        toast.error('Facebook login failed.')
+      }
+    } else {
+      toast.error('Facebook login cancelled.')
+    }
+  }
   if (authLoading) {
     return (
       <div className="min-h-[85vh] flex items-center justify-center">
@@ -235,6 +279,43 @@ export default function LoginPage() {
               </button>
             </form>
           )}
+
+          {/* Social Login Divider */}
+          <div className="my-6 flex items-center gap-3">
+            <div className="h-px bg-slate-100 flex-1" />
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Or continue with</span>
+            <div className="h-px bg-slate-100 flex-1" />
+          </div>
+
+          {/* Social Buttons */}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="flex items-center justify-center">
+              <GoogleLogin
+                onSuccess={handleGoogleSuccess}
+                onError={() => toast.error('Google login failed.')}
+                theme="outline"
+                shape="pill"
+                size="large"
+                text="continue_with"
+                width={200}
+              />
+            </div>
+            <FacebookLogin
+              appId={import.meta.env.VITE_FACEBOOK_APP_ID || "1234567890"}
+              autoLoad={false}
+              callback={handleFacebookResponse}
+              render={renderProps => (
+                <button
+                  type="button"
+                  onClick={renderProps.onClick}
+                  disabled={loading}
+                  className="flex items-center justify-center gap-2 py-2.5 rounded-xl border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition-colors text-sm font-semibold text-slate-700 disabled:opacity-50"
+                >
+                  <FaFacebook className="text-blue-600" /> Facebook
+                </button>
+              )}
+            />
+          </div>
 
           <div className="mt-5 text-center">
             <p className="text-xs text-slate-400">

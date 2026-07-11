@@ -4,6 +4,7 @@ import { adminGetProducts, adminDeleteProduct, adminCreateProduct, adminUpdatePr
 import Spinner from '../components/Spinner'
 import toast from 'react-hot-toast'
 import { FiBox, FiPlus, FiEdit2, FiTrash2, FiSearch, FiShoppingCart, FiTag, FiTrendingUp, FiGrid, FiX, FiMessageSquare, FiSettings } from 'react-icons/fi'
+import AdminHeader from '../components/AdminHeader'
 
 function formatPrice(p) {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(p)
@@ -331,26 +332,7 @@ export default function AdminProductsPage() {
         />
       )}
 
-      {/* Admin Nav */}
-      <div className="bg-white border-b border-slate-200 sticky top-16 z-30">
-        <div className="container-pad flex items-center gap-6 py-3">
-          <h1 className="text-xl font-black text-slate-900 flex items-center gap-2"><FiGrid size={20} className="text-primary-700" /> Admin</h1>
-          <nav className="hidden md:flex items-center gap-1">
-            {[
-              { to: '/admin/dashboard', label: 'Dashboard', icon: FiTrendingUp },
-              { to: '/admin/products', label: 'Products', icon: FiBox },
-              { to: '/admin/orders', label: 'Orders', icon: FiShoppingCart },
-              { to: '/admin/coupons', label: 'Coupons', icon: FiTag },
-              { to: '/admin/contact-messages', label: 'Messages', icon: FiMessageSquare },
-              { to: '/admin/settings', label: 'Settings', icon: FiSettings },
-            ].map(l => (
-              <Link key={l.to} to={l.to} className="px-3 py-2 text-sm font-medium text-slate-600 hover:text-primary-800 hover:bg-primary-50 rounded-lg transition-colors flex items-center gap-1.5">
-                <l.icon size={14} /> {l.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
-      </div>
+      <AdminHeader />
 
       <div className="container-pad py-8">
         <div className="flex items-center justify-between mb-6">

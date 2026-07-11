@@ -1,0 +1,26 @@
+# MR LAPTOP - SOCIAL AUTHENTICATION KEYS
+# 
+# Follow the instructions below to enable Google and Facebook login.
+
+# ---------------------------------------------------------
+# FRONTEND (.env)
+# ---------------------------------------------------------
+# 1. Create a file named `.env` inside the `frontend/` folder.
+# 2. Copy the following lines into it, replacing the placeholders with your actual keys.
+#
+# VITE_GOOGLE_CLIENT_ID=your-google-client-id.apps.googleusercontent.com
+# VITE_FACEBOOK_APP_ID=your-facebook-app-id
+
+
+# ---------------------------------------------------------
+# BACKEND (.env)
+# ---------------------------------------------------------
+# 1. The backend needs the Google Client ID to securely verify tokens.
+# 2. Set this environment variable before running the Django server.
+#
+# In PowerShell:
+# $env:GOOGLE_CLIENT_ID="your-google-client-id.apps.googleusercontent.com"
+# .\venv\Scripts\python manage.py runserver
+#
+# Note: For Facebook, no secret is strictly needed for the basic graph API token check, 
+# but if you add advanced validation later, you may need a FACEBOOK_APP_SECRET.

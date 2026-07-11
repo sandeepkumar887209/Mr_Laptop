@@ -56,6 +56,8 @@ export const logout = (refresh) => api.post('/auth/logout/', { refresh })
 export const getMe = () => api.get('/auth/me/')
 export const updateProfile = (data) => api.put('/auth/me/', data)
 export const changePassword = (data) => api.post('/auth/change-password/', data)
+export const googleLogin = (token) => api.post('/auth/google/', { access_token: token, id_token: token })
+export const facebookLogin = (token) => api.post('/auth/facebook/', { access_token: token })
 
 // ── Addresses ─────────────────────────────────────────────────────────────────
 export const getAddresses = () => api.get('/auth/addresses/')
@@ -82,10 +84,12 @@ export const getProductReviews = (slug) => api.get(`/products/${slug}/reviews/`)
 export const createReview = (slug, data) => api.post(`/products/${slug}/reviews/`, data)
 
 // ── Cart & Orders ─────────────────────────────────────────────────────────────
-export const applyCoupon = (code, amount) => api.post('/coupons/apply/', { code, order_amount: amount })
+export const applyCoupon = (code, amount) => api.post('/coupons/apply/', { code, subtotal: amount })
 export const createOrder = (data) => api.post('/orders/', data)
+export const verifyRazorpayPayment = (data) => api.post('/orders/razorpay/verify/', data)
 export const lookupOrders = (email) => api.get('/orders/lookup/', { params: { email } })
 export const getMyOrders = () => api.get('/orders/my/')
+export const cancelOrder = (id) => api.patch(`/orders/${id}/cancel/`)
 
 // ── Wishlist ──────────────────────────────────────────────────────────────────
 export const getWishlist = () => api.get('/wishlist/')
@@ -127,5 +131,13 @@ export const submitContactMessage = (data) => api.post('/contact/', data)
 export const updateStoreConfig = (data) => api.post('/config/', data, {
   headers: { 'Content-Type': 'multipart/form-data' }
 })
+
+// ── Live Chat ────────────────────────────────────────────────────────────────
+export const getChatThread = () => api.get('/chat/')
+export const sendChatMessage = (text) => api.post('/chat/', { text })
+
+export const adminGetChatThreads = () => api.get('/admin/chat/')
+export const adminGetChatThreadDetail = (threadId) => api.get(`/admin/chat/${threadId}/`)
+export const adminSendChatMessage = (threadId, text) => api.post(`/admin/chat/${threadId}/`, { text })
 
 export default api

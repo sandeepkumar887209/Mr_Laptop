@@ -4,7 +4,8 @@ import { adminGetReviews, adminUpdateReview, adminDeleteReview } from '../servic
 import Spinner from '../components/Spinner'
 import toast from 'react-hot-toast'
 import { FaStar } from 'react-icons/fa'
-import { FiCheck, FiTrash2, FiStar, FiUsers, FiBox, FiTag, FiShoppingCart, FiTrendingUp, FiGrid, FiShield, FiMessageSquare, FiSettings } from 'react-icons/fi'
+import { FiCheck, FiTrash2, FiStar } from 'react-icons/fi'
+import AdminHeader from '../components/AdminHeader'
 
 export default function AdminReviewsPage() {
   const [reviews, setReviews] = useState([])
@@ -38,16 +39,7 @@ export default function AdminReviewsPage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <div className="bg-white border-b border-slate-200 sticky top-16 z-30">
-        <div className="container-pad flex items-center gap-4 py-3">
-          <span className="text-xl font-black flex items-center gap-2"><FiGrid size={20} className="text-primary-700"/>Admin</span>
-          <nav className="hidden md:flex gap-1">
-            {[{to:'/admin/dashboard',l:'Dashboard',icon:FiTrendingUp},{to:'/admin/products',l:'Products',icon:FiBox},{to:'/admin/orders',l:'Orders',icon:FiShoppingCart},{to:'/admin/users',l:'Users',icon:FiUsers},{to:'/admin/reviews',l:'Reviews',icon:FiShield},{to:'/admin/coupons',l:'Coupons',icon:FiTag},{to:'/admin/contact-messages',l:'Messages',icon:FiMessageSquare},{to:'/admin/settings',l:'Settings',icon:FiSettings}].map(x=>(
-              <Link key={x.to} to={x.to} className="px-3 py-2 text-sm font-medium text-slate-600 hover:text-primary-800 hover:bg-primary-50 rounded-lg flex items-center gap-1.5"><x.icon size={13}/>{x.l}</Link>
-            ))}
-          </nav>
-        </div>
-      </div>
+      <AdminHeader />
       <div className="container-pad py-8">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-2xl font-extrabold text-slate-900">Reviews</h2>

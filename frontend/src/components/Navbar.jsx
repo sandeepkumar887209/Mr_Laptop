@@ -9,7 +9,7 @@ import {
   FiShoppingCart, FiMenu, FiX, FiSearch, FiHeart,
   FiPackage, FiChevronRight, FiUser, FiLogOut,
   FiSettings, FiGrid, FiBox, FiTag, FiTrendingUp,
-  FiUsers, FiStar, FiChevronDown
+  FiUsers, FiStar, FiChevronDown, FiMessageSquare, FiMail
 } from 'react-icons/fi'
 
 function formatPrice(p) {
@@ -79,7 +79,7 @@ export default function Navbar() {
     { to: '/', label: 'Home' },
     { to: '/laptops', label: 'Laptops' },
     { to: '/compare', label: 'Compare' },
-    { to: '/contact', label: 'Contact' },
+    ...(!isAuthenticated ? [{ to: '/contact', label: 'Contact' }] : []),
   ]
 
   return (
@@ -154,6 +154,9 @@ export default function Navbar() {
             {/* Customer links (when logged in as customer) */}
             {isAuthenticated && !isAdmin && (
               <>
+                 <Link to="/chat" className="p-2.5 text-primary-100 hover:text-white hover:bg-primary-800 rounded-xl transition-colors" title="Live Support Chat">
+                  <FiMessageSquare size={18} />
+                </Link>
                 <Link to="/account/wishlist" className="p-2.5 text-primary-100 hover:text-accent-400 hover:bg-primary-800 rounded-xl transition-colors hidden sm:block" title="Wishlist">
                   <FiHeart size={18} />
                 </Link>
@@ -231,6 +234,12 @@ export default function Navbar() {
                           <Link to="/admin/coupons" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-primary-50 hover:text-primary-800 transition-colors">
                             <FiTag size={15} className="text-slate-400" /> Coupons
                           </Link>
+                          <Link to="/admin/chat" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-primary-50 hover:text-primary-800 transition-colors">
+                            <FiMessageSquare size={15} className="text-slate-400" /> Live Chats
+                          </Link>
+                          <Link to="/admin/contact-messages" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-primary-50 hover:text-primary-800 transition-colors">
+                            <FiMail size={15} className="text-slate-400" /> Messages
+                          </Link>
                         </>
                       ) : (
                         <>
@@ -242,6 +251,9 @@ export default function Navbar() {
                           </Link>
                           <Link to="/account/wishlist" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-primary-50 hover:text-primary-800 transition-colors">
                             <FiHeart size={15} className="text-slate-400" /> Wishlist
+                          </Link>
+                          <Link to="/chat" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-primary-50 hover:text-primary-800 transition-colors">
+                            <FiMessageSquare size={15} className="text-slate-400" /> Live Chat
                           </Link>
                           <Link to="/account/settings" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-primary-50 hover:text-primary-800 transition-colors">
                             <FiSettings size={15} className="text-slate-400" /> Settings
@@ -282,6 +294,7 @@ export default function Navbar() {
             ))}
             {isAuthenticated && !isAdmin && (
               <>
+                <Link to="/chat" onClick={() => setMobileOpen(false)} className="flex items-center gap-2 px-4 py-3 text-base font-medium text-slate-700 hover:bg-primary-50 rounded-xl"><FiMessageSquare size={16} /> Live Support Chat</Link>
                 <Link to="/account/wishlist" onClick={() => setMobileOpen(false)} className="flex items-center gap-2 px-4 py-3 text-base font-medium text-slate-700 hover:bg-primary-50 rounded-xl"><FiHeart size={16} /> Wishlist</Link>
                 <Link to="/account/orders" onClick={() => setMobileOpen(false)} className="flex items-center gap-2 px-4 py-3 text-base font-medium text-slate-700 hover:bg-primary-50 rounded-xl"><FiPackage size={16} /> My Orders</Link>
                 <Link to="/account" onClick={() => setMobileOpen(false)} className="flex items-center gap-2 px-4 py-3 text-base font-medium text-slate-700 hover:bg-primary-50 rounded-xl"><FiUser size={16} /> My Account</Link>

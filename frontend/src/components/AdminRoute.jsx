@@ -4,10 +4,11 @@ import Spinner from './Spinner'
 
 /** Blocks unauthenticated users — redirects to /login with return path */
 export function ProtectedRoute({ children }) {
-  const { isAuthenticated, loading } = useAuth()
+  const { isAuthenticated, isAdmin, loading } = useAuth()
   const location = useLocation()
   if (loading) return <div className="min-h-[60vh] flex items-center justify-center"><Spinner /></div>
   if (!isAuthenticated) return <Navigate to="/login" state={{ from: location.pathname }} replace />
+  if (isAdmin) return <Navigate to="/admin/dashboard" replace />
   return children
 }
 

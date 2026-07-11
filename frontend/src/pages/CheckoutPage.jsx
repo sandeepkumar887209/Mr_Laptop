@@ -2,9 +2,12 @@ import { useState, useEffect } from 'react'
 import { useNavigate, Link, useLocation } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
 import { useAuth } from '../context/AuthContext'
-import { createOrder, getAddresses } from '../services/api'
+import { useStoreConfig } from '../context/StoreConfigContext'
+import { createOrder, getAddresses, applyCoupon } from '../services/api'
 import toast from 'react-hot-toast'
 import { FiUser, FiMail, FiPhone, FiMapPin, FiShoppingBag, FiCheck, FiCreditCard, FiSmartphone, FiDollarSign } from 'react-icons/fi'
+import { useRazorpay } from "react-razorpay"
+import { verifyRazorpayPayment } from '../services/api'
 
 function formatPrice(p) {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(p)
@@ -20,8 +23,7 @@ const INDIA_STATES = [
 
 const PAYMENT_METHODS = [
   { value: 'cod', label: 'Cash on Delivery', icon: FiDollarSign, desc: 'Pay when you receive your order' },
-  { value: 'upi', label: 'UPI Payment', icon: FiSmartphone, desc: 'Google Pay, PhonePe, Paytm, etc.' },
-  { value: 'card', label: 'Credit/Debit Card', icon: FiCreditCard, desc: 'Visa, Mastercard, Rupay' },
+  { value: 'razorpay', label: 'Pay Online', icon: FiCreditCard, desc: 'UPI, Cards, Netbanking via Razorpay' },
 ]
 
 function Field({ label, icon: Icon, error, ...props }) {
@@ -40,9 +42,15 @@ function Field({ label, icon: Icon, error, ...props }) {
 export default function CheckoutPage() {
   const { cartItems, totalPrice, clearCart } = useCart()
   const { isAuthenticated, user } = useAuth()
+  const storeConfig = useStoreConfig()
   const navigate = useNavigate()
   const location = useLocation()
-  const couponFromCart = location.state?.coupon || null
+  const { Razorpay } = useRazorpay()
+  
+  const [appliedCoupon, setAppliedCoupon] = useState(location.state?.coupon || null)
+  const [couponInput, setCouponInput] = useState('')
+  const [applyingCoupon, setApplyingCoupon] = useState(false)
+
   const [submitting, setSubmitting] = useState(false)
   const [errors, setErrors] = useState({})
   const [paymentMethod, setPaymentMethod] = useState('cod')
@@ -103,7 +111,7 @@ export default function CheckoutPage() {
       const payload = {
         ...form,
         payment_method: paymentMethod,
-        coupon_code: couponFromCart?.code || '',
+        coupon_code: appliedCoupon?.code || '',
         items: cartItems.map(item => ({
           product_id: item.id,
           quantity: item.quantity,
@@ -111,8 +119,48 @@ export default function CheckoutPage() {
         })),
       }
       const res = await createOrder(payload)
-      clearCart()
-      navigate('/order-confirmation', { state: { order: res.data.order } })
+      
+      if (paymentMethod === 'razorpay' && res.data.order.razorpay_order_id) {
+        const options = {
+          key: import.meta.env.VITE_RAZORPAY_KEY_ID,
+          amount: Math.round(parseFloat(res.data.order.total_amount) * 100).toString(),
+          currency: 'INR',
+          name: 'Mr. Laptop',
+          description: 'Order Payment',
+          order_id: res.data.order.razorpay_order_id,
+          handler: async (response) => {
+            try {
+              await verifyRazorpayPayment({
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_signature: response.razorpay_signature
+              })
+              clearCart()
+              navigate('/order-confirmation', { state: { order: res.data.order } })
+            } catch (err) {
+              toast.error('Payment verification failed. Please contact support.')
+            }
+          },
+          prefill: {
+            name: form.name,
+            email: form.email,
+            contact: form.phone,
+          },
+          theme: {
+            color: '#10b981',
+          },
+        };
+
+        const rzp = new Razorpay(options);
+        rzp.on('payment.failed', function (response){
+          toast.error('Payment failed: ' + response.error.description);
+        });
+        rzp.open();
+        
+      } else {
+        clearCart()
+        navigate('/order-confirmation', { state: { order: res.data.order } })
+      }
     } catch (err) {
       const apiErrors = err.response?.data?.errors || {}
       if (Object.keys(apiErrors).length) {
@@ -126,6 +174,27 @@ export default function CheckoutPage() {
     }
   }
 
+  const handleApplyCoupon = async () => {
+    if (!couponInput.trim()) return;
+    setApplyingCoupon(true);
+    try {
+      const res = await applyCoupon(couponInput, totalPrice);
+      setAppliedCoupon(res.data);
+      setCouponInput('');
+      toast.success('Coupon applied!');
+    } catch (err) {
+      toast.error(err.response?.data?.errors?.code || 'Invalid coupon code');
+      setAppliedCoupon(null);
+    } finally {
+      setApplyingCoupon(false);
+    }
+  }
+
+  const removeCoupon = () => {
+    setAppliedCoupon(null);
+    toast.success('Coupon removed');
+  }
+
   if (cartItems.length === 0) {
     return (
       <div className="container-pad py-20 text-center">
@@ -135,9 +204,11 @@ export default function CheckoutPage() {
     )
   }
 
-  const discountAmount = couponFromCart ? parseFloat(couponFromCart.discount_amount) : 0
-  const shipping = totalPrice >= 50000 ? 0 : 999
-  const taxable = totalPrice - discountAmount
+  const discountAmount = appliedCoupon ? parseFloat(appliedCoupon.discount_amount) : 0
+  const freeThreshold = storeConfig?.free_shipping_threshold !== undefined ? parseFloat(storeConfig.free_shipping_threshold) : 50000
+  const shippingFee = storeConfig?.shipping_fee !== undefined ? parseFloat(storeConfig.shipping_fee) : 999
+  const shipping = totalPrice >= freeThreshold ? 0 : shippingFee
+  const taxable = Math.max(0, totalPrice - discountAmount)
   const gstAmount = Math.round(taxable * 18 / 100)
   const grandTotal = taxable + gstAmount + shipping
 
@@ -279,7 +350,7 @@ export default function CheckoutPage() {
                 </div>
                 {discountAmount > 0 && (
                   <div className="flex justify-between text-sm">
-                    <span className="text-emerald-600">Coupon ({couponFromCart?.code})</span>
+                    <span className="text-emerald-600">Coupon ({appliedCoupon?.code})</span>
                     <span className="font-semibold text-emerald-600">-{formatPrice(discountAmount)}</span>
                   </div>
                 )}
@@ -297,6 +368,37 @@ export default function CheckoutPage() {
                   <span className="font-bold text-slate-900">Grand Total</span>
                   <span className="font-extrabold text-xl text-primary-800">{formatPrice(grandTotal)}</span>
                 </div>
+              </div>
+
+              {/* Coupon Input */}
+              <div className="mb-5">
+                {appliedCoupon ? (
+                  <div className="flex items-center justify-between p-3 bg-emerald-50 border border-emerald-100 rounded-xl">
+                    <div>
+                      <p className="text-sm font-bold text-emerald-700 uppercase">{appliedCoupon.code}</p>
+                      <p className="text-xs text-emerald-600">{appliedCoupon.description || 'Coupon applied successfully'}</p>
+                    </div>
+                    <button type="button" onClick={removeCoupon} className="text-xs text-red-500 hover:text-red-700 font-semibold px-2">Remove</button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <input 
+                      type="text" 
+                      placeholder="Enter Coupon Code" 
+                      value={couponInput}
+                      onChange={e => setCouponInput(e.target.value.toUpperCase())}
+                      className="input-field uppercase text-sm flex-1"
+                    />
+                    <button 
+                      type="button" 
+                      onClick={handleApplyCoupon}
+                      disabled={!couponInput.trim() || applyingCoupon}
+                      className="btn-primary px-4 py-2 text-sm disabled:opacity-50"
+                    >
+                      {applyingCoupon ? '...' : 'Apply'}
+                    </button>
+                  </div>
+                )}
               </div>
 
               <button type="submit" disabled={submitting} className="btn-primary w-full text-base py-4">

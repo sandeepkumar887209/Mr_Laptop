@@ -1,15 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { getFeaturedProducts, getLatestProducts, getBestDeals, getCategories } from '../services/api'
 import { useStoreConfig } from '../context/StoreConfigContext'
-import { DotLottieReact } from '@lottiefiles/dotlottie-react'
 import ProductCard from '../components/ProductCard'
-import Spinner from '../components/Spinner'
+import Spinner from '../components/Spinner';
+
 import {
   FiArrowRight, FiShield, FiTruck, FiRefreshCw, FiHeadphones,
-  FiStar, FiZap, FiClock, FiPercent, FiAward
+  FiStar, FiZap, FiClock, FiPercent, FiAward,
+  FiMonitor, FiTool, FiUsers, FiBox, FiCpu, FiCheckCircle,
+  FiShoppingBag, FiLayers, FiChevronLeft, FiChevronRight
 } from 'react-icons/fi'
-import { FaStar } from 'react-icons/fa'
+import { FaStar, FaLaptop, FaHandshake, FaBuilding, FaWrench } from 'react-icons/fa'
 
 const BRANDS = [
   { name: 'Dell',    logo: 'https://upload.wikimedia.org/wikipedia/commons/4/48/Dell_Logo.svg' },
@@ -27,33 +29,50 @@ const FEATURES = [
   { icon: FiHeadphones, title: '24/7 Support',       desc: 'Expert support always available' },
 ]
 
-const HERO_SLIDES = [
+const SERVICES = [
   {
-    tag: 'New Arrivals',
-    title: 'Power Meets\nElegance',
-    desc: 'Shop the latest premium laptops from top brands. Unbeatable prices, genuine products, and free delivery.',
-    cta: 'Shop Collection',
-    link: '/laptops',
-    gradient: 'from-primary-950 via-primary-900 to-primary-800',
-    accent: 'from-accent-500 to-accent-400',
+    icon: FaLaptop,
+    title: 'Laptop Sales',
+    subtitle: 'Bulk & Individual',
+    desc: 'We supply brand-new and certified refurbished laptops from all major brands — Dell, HP, Lenovo, Apple, Asus, and more. Whether you need a single laptop for personal use or bulk orders for your business, we have the best prices with genuine warranty.',
+    highlights: ['New & Refurbished Models', 'Bulk Orders with Special Pricing', 'All Major Brands Available', 'Genuine Warranty on Every Unit'],
+    color: 'from-amber-500 to-orange-600',
+    dotColor: ['#f59e0b','#ea580c'],
+    bgAccent: 'rgba(245,158,11,0.08)',
+    glow: 'rgba(245,158,11,0.35)',
   },
   {
-    tag: 'Gaming Series',
-    title: 'Dominate\nEvery Game',
-    desc: 'RTX-powered gaming laptops at the best prices. High refresh rates, blazing performance, ultimate cooling.',
-    cta: 'View Gaming Laptops',
-    link: '/laptops?category=gaming-laptops',
-    gradient: 'from-slate-950 via-slate-900 to-slate-800',
-    accent: 'from-accent-600 to-accent-500',
+    icon: FaHandshake,
+    title: 'Laptop Rental Services',
+    subtitle: 'Flexible Plans',
+    desc: 'Need laptops temporarily? We offer flexible rental solutions for corporate events, training sessions, project-based work, and more. Short-term or long-term — pick a plan that fits your timeline and budget.',
+    highlights: ['Daily, Weekly & Monthly Plans', 'Pre-configured for Immediate Use', 'On-site Delivery & Setup', 'Ideal for Events & Training'],
+    color: 'from-emerald-500 to-teal-600',
+    dotColor: ['#10b981','#0d9488'],
+    bgAccent: 'rgba(16,185,129,0.08)',
+    glow: 'rgba(16,185,129,0.35)',
   },
   {
-    tag: 'Business Class',
-    title: 'Work Smarter,\nAnywhere',
-    desc: 'Ultra-light business laptops built for professionals. Enterprise security, all-day battery life.',
-    cta: 'Explore Business Laptops',
-    link: '/laptops?category=business-laptops',
-    gradient: 'from-[#2c1313] via-primary-950 to-[#1f0d0d]',
-    accent: 'from-accent-500 to-accent-400',
+    icon: FaBuilding,
+    title: 'Corporate IT Hardware Support',
+    subtitle: 'Enterprise Solutions',
+    desc: 'Complete IT hardware lifecycle management for businesses. From procurement and deployment to ongoing support and asset management — we\'re your dedicated IT hardware partner.',
+    highlights: ['Hardware Procurement & Deployment', 'IT Asset Lifecycle Management', 'Dedicated Account Manager', 'AMC & Support Contracts'],
+    color: 'from-blue-500 to-indigo-600',
+    dotColor: ['#3b82f6','#4f46e5'],
+    bgAccent: 'rgba(59,130,246,0.08)',
+    glow: 'rgba(59,130,246,0.35)',
+  },
+  {
+    icon: FaWrench,
+    title: 'Upgradation & Maintenance',
+    subtitle: 'Expert Service Center',
+    desc: 'Breathe new life into your existing laptop. Our certified technicians handle RAM upgrades, SSD installations, OS setup, thermal paste replacement, screen repairs, battery replacement, and complete hardware diagnostics.',
+    highlights: ['RAM & SSD Upgrades', 'OS Installation & Recovery', 'Screen & Battery Replacement', 'Full Hardware Diagnostics'],
+    color: 'from-purple-500 to-violet-600',
+    dotColor: ['#a855f7','#7c3aed'],
+    bgAccent: 'rgba(139,92,246,0.08)',
+    glow: 'rgba(139,92,246,0.35)',
   },
 ]
 
@@ -70,7 +89,7 @@ export default function HomePage() {
   const [deals, setDeals] = useState([])
   const [categories, setCategories] = useState([])
   const [loading, setLoading] = useState(true)
-  const [heroIdx, setHeroIdx] = useState(0)
+  const [activeService, setActiveService] = useState(0)
   const [reviewPage, setReviewPage] = useState(0)
 
   useEffect(() => {
@@ -85,199 +104,245 @@ export default function HomePage() {
       .finally(() => setLoading(false))
   }, [])
 
-  // Auto-rotate hero
+  // Auto-rotate hero slides
   useEffect(() => {
-    const t = setInterval(() => setHeroIdx(i => (i + 1) % HERO_SLIDES.length), 5000)
+    const t = setInterval(() => setActiveService(i => (i + 1) % SERVICES.length), 5000)
     return () => clearInterval(t)
-  }, [])
+  }, [activeService])
 
-  const slide = HERO_SLIDES[heroIdx]
   const visibleReviews = REVIEWS.slice(reviewPage * 3, reviewPage * 3 + 3)
+  const currentSlide = SERVICES[activeService]
+
+  const goNext = () => setActiveService(i => (i + 1) % SERVICES.length)
+  const goPrev = () => setActiveService(i => (i - 1 + SERVICES.length) % SERVICES.length)
 
   return (
     <div>
-      {/* ── Hero Banner ─────────────────────────────────────────────── */}
-      <section className={`relative bg-gradient-to-br ${slide.gradient} text-white overflow-hidden transition-colors duration-1000 min-h-[95vh] flex items-center`}>
 
-        {/* ── Animated Background ── */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          {/* Blobs */}
-          <div className="absolute top-0 -left-20 w-[500px] h-[500px] bg-accent-500 rounded-full mix-blend-multiply filter blur-3xl opacity-15 animate-blob" />
-          <div className="absolute bottom-0 left-40 w-[400px] h-[400px] bg-primary-400 rounded-full mix-blend-multiply filter blur-3xl opacity-10 animate-blob animation-delay-4000" />
-          <div className="absolute top-1/2 right-0 w-[300px] h-[300px] bg-accent-600 rounded-full mix-blend-multiply filter blur-3xl opacity-10 animate-blob animation-delay-2000" />
-          {/* Spinning rings */}
-          <div className="absolute right-[3%] top-[5%] w-[560px] h-[560px] rounded-full border border-white/5 animate-spin-slow" />
-          <div className="absolute right-[6%] top-[8%] w-[490px] h-[490px] rounded-full border border-accent-500/10 animate-spin-slow" style={{animationDirection:'reverse', animationDuration:'15s'}} />
-          <div className="absolute right-[10%] top-[12%] w-[400px] h-[400px] rounded-full border border-white/5 animate-spin-slow" style={{animationDuration:'25s'}} />
-          {/* Grid */}
-          <div className="absolute inset-0 opacity-[0.04]" style={{backgroundImage:'linear-gradient(rgba(255,255,255,0.15) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.15) 1px,transparent 1px)',backgroundSize:'60px 60px'}} />
-          {/* Horizontal light beam */}
-          <div className="absolute top-1/2 -translate-y-1/2 left-0 right-0 h-px bg-gradient-to-r from-transparent via-accent-400/20 to-transparent" />
+      {/* ═══════════════════════════════════════════════════════════════
+          ██  HERO — Full-Screen Carousel  ██
+          ═══════════════════════════════════════════════════════════════ */}
+      <section className="relative min-h-[100vh] flex flex-col overflow-hidden" style={{background:'linear-gradient(135deg, #0a0a14 0%, #1a0000 50%, #0f0f1a 100%)'}}>
+
+        {/* ── Per-slide colored ambient glow (changes with slide) ── */}
+        <div className="absolute inset-0 pointer-events-none overflow-hidden transition-all duration-1000">
+          <div className="absolute -top-40 -left-40 w-[700px] h-[700px] rounded-full opacity-20 animate-hero-orb transition-all duration-1000" style={{background:`radial-gradient(circle, ${currentSlide.glow.replace('0.35','0.5')} 0%, transparent 70%)`}} />
+          <div className="absolute -bottom-40 -right-40 w-[600px] h-[600px] rounded-full opacity-15 animate-hero-orb transition-all duration-1000" style={{background:`radial-gradient(circle, ${currentSlide.glow.replace('0.35','0.4')} 0%, transparent 70%)`, animationDelay:'3s'}} />
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] rounded-full opacity-[0.07]" style={{background:`radial-gradient(circle, ${currentSlide.glow.replace('0.35','0.6')} 0%, transparent 60%)`}} />
+          {/* Grid overlay */}
+          <div className="absolute inset-0 opacity-[0.025]" style={{backgroundImage:'linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px)', backgroundSize:'80px 80px'}} />
         </div>
 
-        <div className="container-pad relative z-10 w-full py-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center min-h-[85vh]">
+        {/* ── Main Content ── */}
+        <div className="relative z-10 flex-1 flex flex-col">
 
-            {/* ══ LEFT COLUMN ══ */}
-            <div className="lg:col-span-5 flex flex-col items-start gap-0">
-
-              {/* ── Logo Card ── */}
-              <div className="mb-10 animate-logo-float">
-                <div className="relative inline-block">
-                  {/* Multi-layer glow */}
-                  <div className="absolute -inset-4 rounded-[2rem] bg-accent-500/40 blur-2xl animate-glow-pulse" />
-                  <div className="absolute -inset-2 rounded-[1.5rem] bg-accent-400/20 blur-lg" />
-                  {/* Card */}
-                  <div className="relative bg-white/15 backdrop-blur-2xl border-2 border-white/30 p-6 rounded-[1.5rem] shadow-2xl flex items-center gap-4">
-                    {storeConfig?.logo ? (
-                      <img
-                        src={storeConfig.logo}
-                        alt={storeConfig.name || 'Mr. Laptop'}
-                        className="w-20 h-20 object-contain filter drop-shadow-xl"
-                      />
-                    ) : (
-                      <div className="w-20 h-20 bg-gradient-to-br from-accent-400 to-accent-600 rounded-2xl flex items-center justify-center shadow-xl">
-                        <span className="text-white font-black text-2xl">ML</span>
-                      </div>
-                    )}
-                    <div>
-                      <p className="text-white font-black text-xl leading-tight">{storeConfig?.name || 'Mr. Laptop'}</p>
-                      <p className="text-accent-300 text-xs font-bold uppercase tracking-widest mt-1">Premium Laptops</p>
-                      {/* Live indicator */}
-                      <div className="flex items-center gap-2 mt-2">
-                        <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)] animate-pulse" />
-                        <span className="text-emerald-300 text-xs font-bold">Store Open</span>
+          {/* ▸ Top: Logo Bar (fixed across all slides) */}
+          <div className="container-pad pt-6 pb-4">
+            <div className="flex items-center gap-5">
+              {/* Logo */}
+              <div className="relative shrink-0">
+                <div className="absolute -inset-2 rounded-2xl bg-gradient-to-br from-accent-500/25 to-primary-600/25 blur-xl opacity-80 animate-glow-pulse" />
+                <div className="relative bg-white/[0.07] backdrop-blur-xl border border-white/20 rounded-2xl p-2 shadow-2xl">
+                  {storeConfig?.logo ? (
+                    <div className="w-16 h-16 sm:w-20 sm:h-20 bg-white rounded-xl p-1.5 flex items-center justify-center">
+                      <img src={storeConfig.logo} alt={storeConfig.name || 'Mr. Laptop'} className="w-full h-full object-contain" />
+                    </div>
+                  ) : (
+                    <div className="w-16 h-16 sm:w-20 sm:h-20 bg-gradient-to-br from-primary-800 to-primary-950 rounded-xl flex items-center justify-center border border-primary-700/50">
+                      <div className="text-center">
+                        <span className="text-accent-400 font-black text-xl block leading-none">Mr.</span>
+                        <span className="text-white font-black text-[10px] tracking-widest uppercase block">Laptop</span>
                       </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               </div>
-
-              {/* ── Tag ── */}
-              <div className="flex items-center gap-3 mb-4">
-                <span className={`h-px w-16 bg-gradient-to-r ${slide.accent}`} />
-                <span key={`tag-${heroIdx}`} className={`text-sm font-black tracking-[0.25em] uppercase text-transparent bg-clip-text bg-gradient-to-r ${slide.accent} animate-slide-in-left`}>
-                  {slide.tag}
-                </span>
-              </div>
-
-              {/* ── Title ── */}
-              <h1 key={`title-${heroIdx}`} className="text-5xl sm:text-6xl md:text-[4.5rem] font-black leading-[1.0] tracking-tighter mb-5 whitespace-pre-line drop-shadow-2xl animate-slide-in-left">
-                {slide.title}
-              </h1>
-
-              {/* ── Desc ── */}
-              <p key={`desc-${heroIdx}`} className="text-base md:text-lg text-white/70 mb-8 max-w-sm leading-relaxed animate-slide-in-left" style={{animationDelay:'0.1s'}}>
-                {slide.desc}
-              </p>
-
-              {/* ── Quick Stats ── */}
-              <div key={`stats-${heroIdx}`} className="flex items-center gap-6 mb-8 animate-slide-in-left" style={{animationDelay:'0.2s'}}>
-                {[
-                  { value: '500+', label: 'Laptops' },
-                  { value: '10k+', label: 'Customers' },
-                  { value: '4.9★', label: 'Rating' },
-                ].map(s => (
-                  <div key={s.label} className="text-center">
-                    <p className={`text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r ${slide.accent}`}>{s.value}</p>
-                    <p className="text-white/50 text-xs uppercase tracking-wider font-bold">{s.label}</p>
-                  </div>
-                ))}
-              </div>
-
-              {/* ── CTAs ── */}
-              <div className="flex flex-wrap items-center gap-4 mb-8">
-                <Link
-                  to={slide.link}
-                  className={`group relative inline-flex items-center gap-3 bg-gradient-to-r ${slide.accent} text-white font-black text-base px-8 py-4 rounded-2xl overflow-hidden transition-all duration-300 hover:scale-105 hover:shadow-[0_0_40px_rgba(245,158,11,0.6)]`}
-                >
-                  <span className="relative z-10">{slide.cta}</span>
-                  <FiArrowRight size={20} className="relative z-10 transform group-hover:translate-x-2 transition-transform duration-300" />
-                  <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
-                </Link>
-                <Link to="/contact" className="inline-flex items-center gap-2 px-8 py-4 rounded-2xl bg-white/8 border border-white/20 hover:bg-white/15 hover:border-white/40 text-white font-bold text-base transition-all duration-300 backdrop-blur-sm">
-                  Contact Us
-                </Link>
-              </div>
-
-              {/* ── Slide Dots ── */}
-              <div className="flex items-center gap-3">
-                {HERO_SLIDES.map((s, i) => (
-                  <button
-                    key={i}
-                    onClick={() => setHeroIdx(i)}
-                    className={`rounded-full transition-all duration-500 ease-out ${i === heroIdx ? 'w-12 h-2.5 bg-accent-400 shadow-[0_0_12px_rgba(251,191,36,0.9)]' : 'w-2.5 h-2.5 bg-white/25 hover:bg-white/50'}`}
-                  />
-                ))}
+              {/* Company name + pills */}
+              <div>
+                <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight leading-none mb-1.5">
+                  {storeConfig?.name || 'Mr. Laptop'}
+                </h2>
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="bg-accent-500/15 text-accent-300 font-bold px-2 py-0.5 rounded-full border border-accent-500/25">New</span>
+                  <span className="bg-emerald-500/15 text-emerald-300 font-bold px-2 py-0.5 rounded-full border border-emerald-500/25">Refurbished</span>
+                  <span className="bg-blue-500/15 text-blue-300 font-bold px-2 py-0.5 rounded-full border border-blue-500/25">Rentals</span>
+                  <span className="bg-purple-500/15 text-purple-300 font-bold px-2 py-0.5 rounded-full border border-purple-500/25">Services</span>
+                </div>
               </div>
             </div>
-
-            {/* ══ RIGHT COLUMN — Lottie ══ */}
-            <div className="lg:col-span-7 relative hidden lg:flex items-center justify-center">
-
-              {/* Outer glow blob */}
-              <div className={`absolute w-[550px] h-[550px] rounded-full bg-gradient-to-br ${slide.accent} opacity-10 blur-3xl`} />
-
-              {/* Orbit rings */}
-              <div className="absolute w-[460px] h-[460px] rounded-full border border-accent-400/25 animate-spin-slow" />
-              <div className="absolute w-[370px] h-[370px] rounded-full border-2 border-dashed border-white/8 animate-spin-slow" style={{animationDirection:'reverse', animationDuration:'10s'}} />
-              <div className="absolute w-[280px] h-[280px] rounded-full border border-accent-500/20 animate-spin-slow" style={{animationDuration:'8s'}} />
-
-              {/* Orbit dots on outer ring */}
-              <div className="absolute w-[460px] h-[460px] animate-spin-slow">
-                <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-accent-400 shadow-[0_0_10px_rgba(251,191,36,0.9)]" />
-                <div className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 w-2 h-2 rounded-full bg-white/60" />
-                <div className="absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-accent-300/80" />
-                <div className="absolute right-0 top-1/2 translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-white/40" />
-              </div>
-
-              {/* Lottie Animation */}
-              <div className="relative z-10 w-[560px] h-[460px]">
-                <DotLottieReact
-                  src="https://lottie.host/8c4d3f99-75ec-48f5-9991-cf5f1d00b615/etanHclXiq.lottie"
-                  loop
-                  autoplay
-                  style={{ width: '100%', height: '100%' }}
-                />
-
-                {/* Badge — Latest Drop (bottom-left) */}
-                <div className="absolute -bottom-4 -left-10 bg-white/12 backdrop-blur-2xl border border-white/25 rounded-2xl px-5 py-3.5 shadow-2xl animate-bounce-subtle flex items-center gap-3" style={{animationDelay:'1s'}}>
-                  <div className="w-9 h-9 rounded-xl bg-accent-500/30 flex items-center justify-center shrink-0">
-                    <FiZap size={18} className="text-accent-300" />
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-white/50 uppercase tracking-widest font-bold">Latest Drop</p>
-                    <p className="text-white font-black text-sm leading-tight">{slide.tag}</p>
-                  </div>
-                </div>
-
-                {/* Badge — Best Price (top-right) */}
-                <div className={`absolute -top-4 -right-10 bg-gradient-to-r ${slide.accent} rounded-2xl px-5 py-3.5 shadow-2xl animate-bounce-subtle flex items-center gap-3`} style={{animationDelay:'0.5s'}}>
-                  <div>
-                    <p className="text-white font-black text-sm">Best Price ✓</p>
-                    <p className="text-white/75 text-xs font-bold">Free Delivery</p>
-                  </div>
-                </div>
-
-                {/* Badge — Warranty (top-left) */}
-                <div className="absolute top-8 -left-12 bg-emerald-500/20 backdrop-blur-xl border border-emerald-400/30 rounded-2xl px-4 py-3 shadow-xl animate-bounce-subtle flex items-center gap-2" style={{animationDelay:'1.5s'}}>
-                  <FiShield size={16} className="text-emerald-400 shrink-0" />
-                  <div>
-                    <p className="text-white font-bold text-xs">1 Year Warranty</p>
-                    <p className="text-emerald-300 text-[10px]">Official Brand</p>
-                  </div>
-                </div>
-
-              </div>
-            </div>
-
           </div>
+
+          {/* ▸ Slide Area */}
+          <div className="flex-1 flex items-center">
+            <div className="container-pad w-full py-8">
+              <div className="relative" style={{minHeight:'420px'}}>
+                {SERVICES.map((svc, i) => {
+                  const isActive = activeService === i
+                  return (
+                    <div
+                      key={svc.title}
+                      className={`transition-all duration-700 ease-in-out ${isActive ? 'relative opacity-100 translate-y-0' : 'absolute inset-0 opacity-0 translate-y-8 pointer-events-none'}`}
+                    >
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-center">
+
+                        {/* ── Left: Text Content ── */}
+                        <div className="lg:col-span-7 space-y-6">
+                          {/* Slide tag */}
+                          <div className="flex items-center gap-3">
+                            <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${svc.color} flex items-center justify-center shadow-lg`}>
+                              <svc.icon size={20} className="text-white" />
+                            </div>
+                            <div>
+                              <span className="text-xs font-black tracking-[0.2em] uppercase text-white/30">
+                                {String(i + 1).padStart(2, '0')} / {String(SERVICES.length).padStart(2, '0')}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Title */}
+                          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-white leading-[1.05] tracking-tight">
+                            {svc.title}
+                            <span className="block text-transparent bg-clip-text bg-gradient-to-r" style={{backgroundImage:`linear-gradient(90deg, ${svc.dotColor[0]}, ${svc.dotColor[1]})`}}>
+                              {svc.subtitle}
+                            </span>
+                          </h1>
+
+                          {/* Description */}
+                          <p className="text-base sm:text-lg text-white/55 max-w-xl leading-relaxed font-medium">
+                            {svc.desc}
+                          </p>
+
+                          {/* CTAs */}
+                          <div className="flex flex-wrap gap-4 pt-1">
+                            <Link
+                              to="/laptops"
+                              className="group relative inline-flex items-center gap-3 text-white font-black text-base px-8 py-4 rounded-2xl overflow-hidden transition-all duration-300 hover:scale-[1.03]"
+                              style={{background:`linear-gradient(90deg, ${svc.dotColor[0]}, ${svc.dotColor[1]})`, boxShadow:`0 0 30px ${svc.glow}`}}
+                            >
+                              <span className="relative z-10">Shop Now</span>
+                              <FiArrowRight size={20} className="relative z-10 transform group-hover:translate-x-2 transition-transform duration-300" />
+                              <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
+                            </Link>
+                            <Link
+                              to="/contact"
+                              className="inline-flex items-center gap-2 px-8 py-4 rounded-2xl bg-white/[0.06] border border-white/15 hover:bg-white/[0.12] hover:border-white/30 text-white font-bold text-base transition-all duration-300 backdrop-blur-sm"
+                            >
+                              <FiHeadphones size={18} /> Get a Quote
+                            </Link>
+                          </div>
+                        </div>
+
+                        {/* ── Right: Highlights Card ── */}
+                        <div className="lg:col-span-5">
+                          <div
+                            className="rounded-3xl border border-white/10 backdrop-blur-xl p-8 relative overflow-hidden"
+                            style={{background:`linear-gradient(135deg, ${svc.bgAccent} 0%, rgba(255,255,255,0.02) 100%)`}}
+                          >
+                            {/* Card glow */}
+                            <div className="absolute -top-16 -right-16 w-48 h-48 rounded-full blur-[60px] opacity-30 pointer-events-none" style={{background:`radial-gradient(circle, ${svc.glow.replace('0.35','0.6')} 0%, transparent 70%)`}} />
+
+                            <div className="relative z-10">
+                              <p className="text-xs font-black uppercase tracking-widest text-white/30 mb-6">What We Offer</p>
+                              <div className="space-y-4">
+                                {svc.highlights.map((h, hi) => (
+                                  <div key={h} className="flex items-start gap-4 group/item">
+                                    <div className={`w-8 h-8 rounded-xl bg-gradient-to-br ${svc.color} flex items-center justify-center shrink-0 shadow-md group-hover/item:scale-110 transition-transform duration-200`}>
+                                      <FiCheckCircle size={14} className="text-white" />
+                                    </div>
+                                    <div>
+                                      <p className="text-white font-bold text-sm leading-snug">{h}</p>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+
+                              {/* Stats row */}
+                              <div className="grid grid-cols-3 gap-3 mt-8 pt-6 border-t border-white/[0.06]">
+                                {[
+                                  { val: '500+', label: 'In Stock' },
+                                  { val: '10k+', label: 'Clients' },
+                                  { val: '4.9★', label: 'Rating' },
+                                ].map(s => (
+                                  <div key={s.label} className="text-center">
+                                    <p className="text-xl font-black leading-none mb-0.5" style={{color: svc.dotColor[0]}}>{s.val}</p>
+                                    <p className="text-white/30 text-[10px] uppercase tracking-wider font-bold">{s.label}</p>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* ▸ Bottom: Controls + Ticker */}
+          <div className="border-t border-white/[0.06]">
+            <div className="container-pad py-4">
+              <div className="flex items-center justify-between gap-6">
+
+                {/* Carousel Controls */}
+                <div className="flex items-center gap-4">
+                  {/* Prev / Next */}
+                  <div className="flex items-center gap-1.5">
+                    <button onClick={goPrev} className="w-9 h-9 rounded-lg bg-white/[0.06] border border-white/10 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/[0.12] transition-all duration-200">
+                      <FiChevronLeft size={16} />
+                    </button>
+                    <button onClick={goNext} className="w-9 h-9 rounded-lg bg-white/[0.06] border border-white/10 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/[0.12] transition-all duration-200">
+                      <FiChevronRight size={16} />
+                    </button>
+                  </div>
+
+                  {/* Slide indicators */}
+                  <div className="flex items-center gap-1.5">
+                    {SERVICES.map((svc, i) => (
+                      <button
+                        key={i}
+                        onClick={() => setActiveService(i)}
+                        className={`rounded-full transition-all duration-500 ${activeService === i ? 'w-8 h-2.5' : 'w-2.5 h-2.5 hover:scale-125'}`}
+                        style={{
+                          background: activeService === i ? `linear-gradient(90deg, ${svc.dotColor[0]}, ${svc.dotColor[1]})` : 'rgba(255,255,255,0.15)',
+                          boxShadow: activeService === i ? `0 0 10px ${svc.glow}` : 'none',
+                        }}
+                      />
+                    ))}
+                  </div>
+
+                  {/* Progress bar */}
+                  <div className="hidden sm:block w-32 h-[3px] bg-white/10 rounded-full overflow-hidden">
+                    <div
+                      key={activeService}
+                      className={`h-full rounded-full animate-carousel-progress-5s`}
+                      style={{background:`linear-gradient(90deg, ${currentSlide.dotColor[0]}, ${currentSlide.dotColor[1]})`}}
+                    />
+                  </div>
+                </div>
+
+                {/* Brand ticker */}
+                <div className="hidden md:flex items-center gap-6 overflow-hidden flex-1 ml-6">
+                  <span className="text-white/15 text-[10px] font-bold uppercase tracking-widest shrink-0">Trusted by</span>
+                  <div className="flex gap-8 items-center animate-hero-ticker">
+                    {[...BRANDS, ...BRANDS].map((b, i) => (
+                      <img key={`${b.name}-${i}`} src={b.logo} alt={b.name} className="h-5 object-contain opacity-20 hover:opacity-60 transition-opacity grayscale brightness-200 shrink-0" />
+                    ))}
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </div>
+
         </div>
       </section>
 
       {/* ── Feature Badges (Overlapping) ────────────────────────────── */}
-      <section className="relative z-20 -mt-16 container-pad">
-        <div className="glass rounded-3xl p-6 shadow-2xl shadow-primary-900/10">
+      <section className="relative z-20 -mt-1 container-pad">
+        <div className="glass rounded-3xl p-6 shadow-2xl shadow-primary-900/10 -translate-y-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-8">
             {FEATURES.map((f) => (
               <div key={f.title} className="flex flex-col sm:flex-row items-center sm:items-start gap-4 p-4 rounded-2xl hover:bg-white/40 transition-colors group">

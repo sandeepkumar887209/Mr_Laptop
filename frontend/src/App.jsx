@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
+import { GoogleOAuthProvider } from '@react-oauth/google'
 import { CartProvider } from './context/CartContext'
 import { AuthProvider } from './context/AuthContext'
 import { StoreConfigProvider } from './context/StoreConfigContext'
@@ -27,6 +28,7 @@ import OrderConfirmationPage from './pages/OrderConfirmationPage'
 import WishlistPage from './pages/WishlistPage'
 import OrderHistoryPage from './pages/OrderHistoryPage'
 import AccountPage from './pages/AccountPage'
+import ChatPage from './pages/ChatPage'
 
 // Admin pages
 import AdminDashboardPage from './pages/AdminDashboardPage'
@@ -37,10 +39,14 @@ import AdminUsersPage from './pages/AdminUsersPage'
 import AdminReviewsPage from './pages/AdminReviewsPage'
 import AdminStoreConfigPage from './pages/AdminStoreConfigPage'
 import AdminContactMessagesPage from './pages/AdminContactMessagesPage'
+import AdminChatPage from './pages/AdminChatPage'
 
 export default function App() {
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || 'placeholder-client-id.apps.googleusercontent.com'
+
   return (
-    <AuthProvider>
+    <GoogleOAuthProvider clientId={googleClientId}>
+      <AuthProvider>
       <StoreConfigProvider>
         <CartProvider>
         <BrowserRouter>
@@ -54,7 +60,7 @@ export default function App() {
                 <Route path="/laptops" element={<ProductListPage />} />
                 <Route path="/laptops/:slug" element={<ProductDetailPage />} />
                 <Route path="/compare" element={<ComparePage />} />
-                <Route path="/contact" element={<ContactPage />} />
+                <Route path="/contact" element={<GuestRoute><ContactPage /></GuestRoute>} />
                 <Route path="/orders" element={<OrderHistoryPage />} />
                 <Route path="/wishlist" element={<WishlistPage />} />
 
@@ -63,6 +69,7 @@ export default function App() {
                 <Route path="/admin/login" element={<GuestRoute><AdminLoginPage /></GuestRoute>} />
 
                 {/* ── Customer protected ────────────────────────────── */}
+                <Route path="/chat" element={<ProtectedRoute><ChatPage /></ProtectedRoute>} />
                 <Route path="/cart" element={<ProtectedRoute><CartPage /></ProtectedRoute>} />
                 <Route path="/checkout" element={<ProtectedRoute><CheckoutPage /></ProtectedRoute>} />
                 <Route path="/order-confirmation" element={<ProtectedRoute><OrderConfirmationPage /></ProtectedRoute>} />
@@ -78,6 +85,7 @@ export default function App() {
                 <Route path="/admin/reviews" element={<AdminRoute><AdminReviewsPage /></AdminRoute>} />
                 <Route path="/admin/settings" element={<AdminRoute><AdminStoreConfigPage /></AdminRoute>} />
                 <Route path="/admin/contact-messages" element={<AdminRoute><AdminContactMessagesPage /></AdminRoute>} />
+                <Route path="/admin/chat" element={<AdminRoute><AdminChatPage /></AdminRoute>} />
               </Routes>
             </main>
             <Footer />
@@ -94,6 +102,7 @@ export default function App() {
         </BrowserRouter>
         </CartProvider>
       </StoreConfigProvider>
-    </AuthProvider>
+      </AuthProvider>
+    </GoogleOAuthProvider>
   )
 }

@@ -180,3 +180,35 @@
 .animate-spin-slow {
   animation: spin-slow 20s linear infinite;
 }
+
+/* Hero Orb Float */
+@keyframes hero-orb {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  25% { transform: translate(40px, -30px) scale(1.1); }
+  50% { transform: translate(-20px, 40px) scale(0.95); }
+  75% { transform: translate(30px, 20px) scale(1.05); }
+}
+.animate-hero-orb {
+  animation: hero-orb 10s ease-in-out infinite;
+}
+
+/* Hero Brand Ticker */
+@keyframes hero-ticker {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+.animate-hero-ticker {
+  animation: hero-ticker 20s linear infinite;
+}
+
+/* Carousel Progress Bar */
+@keyframes carousel-progress {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+.animate-carousel-progress {
+  animation: carousel-progress 4s linear forwards;
+}
+.animate-carousel-progress-5s {
+  animation: carousel-progress 5s linear forwards;
+}

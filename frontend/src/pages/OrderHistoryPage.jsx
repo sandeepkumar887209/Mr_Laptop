@@ -1,11 +1,20 @@
 import { useState } from 'react'
-import { lookupOrders } from '../services/api'
+import { Link } from 'react-router-dom'
+import { lookupOrders, cancelOrder } from '../services/api'
 import Spinner from '../components/Spinner'
 import toast from 'react-hot-toast'
 import { FiPackage, FiMail, FiClock, FiCheck, FiTruck, FiX as FiCancel } from 'react-icons/fi'
 
 function formatPrice(p) {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(p)
+}
+
+function formatDateTime(dStr) {
+  if (!dStr) return '';
+  return new Date(dStr).toLocaleString('en-IN', {
+    day: 'numeric', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit'
+  });
 }
 
 const STATUS_MAP = {
@@ -23,6 +32,21 @@ export default function OrderHistoryPage() {
   const [loading, setLoading] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [expandedOrder, setExpandedOrder] = useState(null)
+  const [cancelling, setCancelling] = useState(null)
+
+  const handleCancelOrder = async (orderId) => {
+    if (!window.confirm("Are you sure you want to cancel this order?")) return;
+    setCancelling(orderId);
+    try {
+      await cancelOrder(orderId);
+      toast.success('Order cancelled successfully.');
+      fetchOrders();
+    } catch (e) {
+      toast.error(e.response?.data?.error || 'Failed to cancel order.');
+    } finally {
+      setCancelling(null);
+    }
+  }
 
   const fetchOrders = async () => {
     if (!email.trim()) return
@@ -99,9 +123,25 @@ export default function OrderHistoryPage() {
                     <div>
                       <p className="font-bold text-slate-900 text-sm">{order.order_number}</p>
                       <p className="text-xs text-slate-400 mt-0.5">
-                        {new Date(order.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                        Order Placed: {formatDateTime(order.created_at)}
                         {' · '}{order.items?.length || 0} item{(order.items?.length || 0) !== 1 ? 's' : ''}
                       </p>
+                      {order.status_history && order.status_history.length > 0 ? (
+                        <div className="mt-2 text-xs text-slate-500">
+                          <p className="font-semibold text-slate-600 mb-0.5">Status History:</p>
+                          {order.status_history.map((h, i) => (
+                            <p key={i}>
+                              <span className="capitalize">{h.status}</span> at {formatDateTime(h.timestamp)}
+                            </p>
+                          ))}
+                        </div>
+                      ) : (
+                        order.updated_at && order.updated_at !== order.created_at && (
+                          <p className="text-xs text-slate-400 mt-0.5">
+                            Status Updated: {formatDateTime(order.updated_at)}
+                          </p>
+                        )
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-4">
@@ -119,7 +159,16 @@ export default function OrderHistoryPage() {
                       <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Items</h4>
                       {order.items?.map((item, i) => (
                         <div key={i} className="flex justify-between text-sm py-2 border-b border-slate-100 last:border-0">
-                          <span className="text-slate-700">{item.product_name} <span className="text-slate-400">×{item.quantity}</span></span>
+                          <span className="text-slate-700">
+                            {item.product_slug ? (
+                              <Link to={`/laptops/${item.product_slug}`} className="hover:text-primary-600 underline decoration-slate-300 underline-offset-2">
+                                {item.product_name}
+                              </Link>
+                            ) : (
+                              item.product_name
+                            )}
+                            <span className="text-slate-400"> ×{item.quantity}</span>
+                          </span>
                           <span className="font-semibold">{formatPrice(item.price_at_purchase * item.quantity)}</span>
                         </div>
                       ))}
@@ -145,6 +194,18 @@ export default function OrderHistoryPage() {
                     </div>
                     {order.coupon_code && (
                       <p className="text-xs text-emerald-600">Coupon applied: <strong>{order.coupon_code}</strong> (-{formatPrice(order.discount_amount)})</p>
+                    )}
+                    
+                    {(order.status === 'pending' || order.status === 'confirmed') && (
+                      <div className="pt-2 border-t border-slate-100 flex justify-end">
+                        <button 
+                          onClick={() => handleCancelOrder(order.id)}
+                          disabled={cancelling === order.id}
+                          className="px-4 py-2 text-sm font-semibold text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"
+                        >
+                          {cancelling === order.id ? 'Cancelling...' : 'Cancel Order'}
+                        </button>
+                      </div>
                     )}
                   </div>
                 )}
